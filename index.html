@@ -305,7 +305,7 @@ body.cust .ptabs{display:grid!important}
     <label class="row" style="gap:10px"><input type="checkbox" id="optBeep" style="width:22px;height:22px"> Csippanás beolvasáskor</label>
     <div class="adm"><h2 style="font-size:22px;margin:28px 0 8px">Exportálás</h2>
     <div class="row"><button class="btn ghost" id="expCsv">Készlet letöltése (CSV)</button></div></div>
-    <p class="note" style="margin-top:20px">Tipp: iPhone-on Safari → Megosztás → „Főképernyőhöz adás”, így külön appként indul, teljes képernyőn.</p>
+    <p class="note adm" style="margin-top:20px">Tipp: iPhone-on Safari → Megosztás → „Főképernyőhöz adás”, így külön appként indul, teljes képernyőn.</p>
   </section>
 </main>
 
@@ -453,10 +453,11 @@ function renderMe(){const box=$('#meBox');if(!box||!ME)return;
 function renderUsers(force){const box=$('#usersBox');if(!box||!isAdmin()||(!force&&box.contains(document.activeElement)))return;
   const staff=MEMBERS.filter(m=>m.role!=='customer'),custs=MEMBERS.filter(m=>m.role==='customer');
   box.innerHTML=`<div class="list">${staff.map(m=>`<div class="item" style="grid-template-columns:minmax(0,1fr) auto"><span><h3>${esc(m.name||m.email)}${m.active?'':' <span class="tag">letiltva</span>'}</h3><span class="meta">${esc(m.email)} · ${ROLES[m.role]||m.role}</span></span>
-    <span class="row" style="gap:6px">${m.email===ME.email?'<span class="note">te</span>':`<select class="inp" data-ur="${esc(m.email)}" style="min-height:40px;width:auto;padding:4px 8px">${['worker','sales','admin'].map(r=>`<option value="${r}" ${m.role===r?'selected':''}>${ROLES[r]}</option>`).join('')}</select><button class="btn ${m.active?'red':'ghost'}" data-ua="${esc(m.email)}" style="min-height:40px;padding:4px 10px">${m.active?'Letilt':'Aktivál'}</button>`}</span></div>`).join('')}</div>
+    <span class="row" style="gap:6px">${m.email===ME.email?'<span class="note">te</span>':`<select class="inp" data-ur="${esc(m.email)}" style="min-height:40px;width:auto;padding:4px 8px">${['worker','sales','admin'].map(r=>`<option value="${r}" ${m.role===r?'selected':''}>${ROLES[r]}</option>`).join('')}</select><button class="btn ${m.active?'red':'ghost'}" data-ua="${esc(m.email)}" style="min-height:40px;padding:4px 10px">${m.active?'Letilt':'Aktivál'}</button>`}<button class="btn ghost" data-upw="${esc(m.email)}" style="min-height:40px;padding:4px 10px">Jelszó</button></span></div>`).join('')}</div>
   <form id="addU" class="grid" style="margin-top:12px"><label class="f">Név<input class="inp" name="n" required></label><label class="f">E-mail<input class="inp" name="e" type="email" required></label>
   <label class="f">Szerepkör<select class="inp" name="r"><option value="worker">Dolgozó</option><option value="sales">Értékesítés</option><option value="admin">Admin</option></select></label><button class="btn k" style="align-self:end">+ Felhasználó</button></form>
-  ${custs.length?`<h3 style="margin:18px 0 6px">Vevői fiókok</h3><div class="list">${custs.map(m=>`<div class="item" style="grid-template-columns:minmax(0,1fr) auto"><span><h3>${esc(m.name)}${m.active?'':' <span class="tag">letiltva</span>'}</h3><span class="meta">${esc(m.email)} · vevő</span></span><span class="note">a vevő adatlapján kezelhető</span></div>`).join('')}</div>`:''}`;
+  ${custs.length?`<h3 style="margin:18px 0 6px">Vevői fiókok</h3><div class="list">${custs.map(m=>`<div class="item" style="grid-template-columns:minmax(0,1fr) auto"><span><h3>${esc(m.name)}${m.active?'':' <span class="tag">letiltva</span>'}</h3><span class="meta">${esc(m.email)} · vevő</span></span><button class="btn ghost" data-upw="${esc(m.email)}" style="min-height:40px;padding:4px 10px">Jelszó</button></div>`).join('')}</div>`:''}`;
+  box.querySelectorAll('[data-upw]').forEach(b=>b.onclick=()=>pwDialog(b.dataset.upw));
   $('#addU').onsubmit=async e=>{e.preventDefault();const f=e.target,row={email:f.e.value.trim().toLowerCase(),name:f.n.value.trim(),role:f.r.value,active:true};
     const{error}=await sb.from('members').upsert(row);if(error){toast('Hiba: '+error.message);return}
     const i=MEMBERS.findIndex(x=>x.email===row.email);if(i>=0)MEMBERS[i]=row;else MEMBERS.push(row);f.reset();renderUsers(true);toast('Felvéve: '+row.name+' – most beléphet az „Első belépés” gombbal')};
@@ -826,7 +827,9 @@ function editCustomer(id,after){const c=id?{...S.customers[id]}:{discount:0};
     <button class="btn k full" type="submit">Mentés</button>
     ${id?'<button type="button" class="btn red full adm" id="cdel">Vevő törlése</button>':''}
   </form>`);
-  const f=$('#cf');f.onsubmit=async e=>{e.preventDefault();if(!f.name.value.trim()){toast('Adj meg nevet');return}
+  const f=$('#cf');
+  if(id&&!isAdmin()){for(const el of f.elements)if(el.name)el.disabled=true;const sb2=f.querySelector('[type=submit]');if(sb2)sb2.remove();f.insertAdjacentHTML('afterbegin','<p class="note full" style="margin:0">A vevő adatait csak az admin módosíthatja.</p>')}
+  f.onsubmit=async e=>{e.preventDefault();if(!f.name.value.trim()){toast('Adj meg nevet');return}
     const d={...c};for(const el of f.elements)if(el.name)d[el.name]=el.name==='discount'?Math.min(100,Math.max(0,num(el.value))):el.value.trim();
     if(!isAdmin())d.discount=num(c.discount);
     const nid=id||uid('c');await put('customers',nid,d);close();
@@ -898,6 +901,18 @@ function showOrder(id){const o=S.orders[id];if(!o)return;
 }
 $('#olist').addEventListener('click',e=>{const b=e.target.closest('[data-o]');if(b)showOrder(b.dataset.o)});
 
+function genPw(){const a='abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';return [...crypto.getRandomValues(new Uint32Array(10))].map(x=>a[x%a.length]).join('')}
+function pwDialog(email){const m=MEMBERS.find(x=>x.email===email);if(!m||!isAdmin())return;
+  open(`<h2>Jelszó beállítása<button class="x" data-close aria-label="Bezár">×</button></h2>
+  <p><b>${esc(m.name||m.email)}</b> · ${esc(m.email)} · ${esc(ROLES[m.role]||m.role)}</p>
+  <div class="row"><input class="inp" id="dPw" type="text" autocomplete="off" placeholder="Új jelszó (min. 6 karakter)" style="flex:1 1 180px"><button class="btn ghost" id="dGen">Generál</button></div>
+  <button class="btn k" id="dSet" style="width:100%;margin-top:10px">Jelszó beállítása</button><p class="note" id="dMsg">${m.email===ME.email?'Ez a saját jelszavad – a mostani belépésed megmarad.':'A régi jelszó ezután nem működik. Add át az újat a felhasználónak.'}</p>`);
+  $('#dGen').onclick=()=>$('#dPw').value=genPw();
+  $('#dSet').onclick=async()=>{const pw=$('#dPw').value.trim();if(pw.length<6){toast('A jelszó legalább 6 karakter legyen');return}
+    $('#dSet').disabled=true;const{error}=await sb.rpc('admin_set_password',{target_email:m.email,new_password:pw});$('#dSet').disabled=false;
+    if(error){toast('Nem sikerült: '+error.message);return}
+    $('#dMsg').innerHTML=`Kész – ${esc(m.email)} új jelszava: <b>${esc(pw)}</b>`;toast('Jelszó beállítva')}}
+
 /* ================= VEVŐI FIÓK ================= */
 async function refreshMembers(){const{data}=await sb.from('members').select('*');if(data){MEMBERS=data;render()}}
 const P={c:null,cat:[],orders:[],reqs:[],tab:'prod',cat2:'all',cart:LS.get('raktar-pcart',[]),seen:LS.get('raktar-seenreq',[])};
@@ -934,17 +949,11 @@ function renderPortal(){if(!P.c)return;
   if(P.tab==='qr'){box.innerHTML=`<div class="pqr">${qrSvg('RV:'+P.c.id)}<b style="font-size:18px">${esc(P.c.name)}</b><span class="note">Mutasd meg az eladónak rendeléskor – beolvasva rögtön a te nevedre veszi fel a rendelést.</span></div>`;return}
   if(P.tab==='acc'){box.innerHTML=`<dl class="dl"><dt>Belépési e-mail</dt><dd>${esc(ME.email)}</dd><dt>Kedvezmény</dt><dd>${fq(num(P.c.discount))}%</dd></dl>
     <h3 style="margin:16px 0 8px">Cégadatok</h3>
-    <form id="cdF" class="grid"><label class="f full">Cégnév *<input class="inp" name="n" required value="${esc(P.c.name||'')}"></label>
-    <label class="f full">Számlázási cím<input class="inp" name="a" value="${esc(P.c.addr||'')}"></label>
-    <label class="f">Adószám<input class="inp" name="t" value="${esc(P.c.tax||'')}"></label><label class="f">Telefon<input class="inp" name="p" type="tel" value="${esc(P.c.phone||'')}"></label>
-    <button class="btn k full">Cégadatok mentése</button><div id="cdM" class="warn full"></div></form>
-    <p class="note">A belépési e-mail címed és a kedvezményed módosítását az eladótól kérd.</p>
+    <dl class="dl"><dt>Cégnév</dt><dd>${esc(P.c.name||'—')}</dd><dt>Számlázási cím</dt><dd>${esc(P.c.addr||'—')}</dd><dt>Adószám</dt><dd>${esc(P.c.tax||'—')}</dd><dt>Telefon</dt><dd>${esc(P.c.phone||'—')}</dd></dl>
+    <p class="note">Ha valamelyik adat megváltozott, szólj az eladónak, és ő módosítja.</p>
     <h3 style="margin:20px 0 8px">Jelszó módosítása</h3>
     <form id="pwF" class="grid"><label class="f">Új jelszó<input class="inp" name="a" type="password" minlength="6" required autocomplete="new-password"></label><label class="f">Új jelszó újra<input class="inp" name="b" type="password" minlength="6" required autocomplete="new-password"></label><button class="btn k full">Jelszó mentése</button><div id="pwM" class="warn full"></div></form>
     <button class="btn ghost" id="pOut2" style="margin-top:20px">Kijelentkezés</button>`;
-    $('#cdF').onsubmit=async e=>{e.preventDefault();const f=e.target,b=f.querySelector('button');b.disabled=true;
-      const{data,error}=await sb.rpc('update_my_customer',{p_name:f.n.value,p_addr:f.a.value,p_tax:f.t.value,p_phone:f.p.value});b.disabled=false;
-      if(error){$('#cdM').textContent=error.message;return}if(data)P.c=data;$('#cdM').textContent='';toast('Cégadatok elmentve');renderPortal()};
     $('#pwF').onsubmit=async e=>{e.preventDefault();const f=e.target;if(f.a.value!==f.b.value){$('#pwM').textContent='A két jelszó nem egyezik.';return}
       const{error}=await sb.auth.updateUser({password:f.a.value});if(error){$('#pwM').textContent=/different/i.test(error.message)?'Az új jelszó nem lehet ugyanaz, mint a régi.':error.message;return}f.reset();$('#pwM').textContent='';toast('Jelszó megváltoztatva')};
     $('#pOut2').onclick=async()=>{await sb.auth.signOut();location.reload()};return}
@@ -996,7 +1005,7 @@ function custAccessHtml(id,c){const m=MEMBERS.find(x=>x.customer_id===id);
   <button type="button" class="btn ${m.active?'red':'ghost'}" id="cAccT">${m.active?'Hozzáférés letiltása':'Hozzáférés visszaadása'}</button>`
   :`<p class="note" style="margin:4px 0 0">${c.email?'A fiók mentés után jön létre.':'Adj meg e-mail címet a vevőnek, és azzal automatikusan be tud lépni: látja a QR-kódját, a rendeléseit és a termékeket a saját áraival.'}</p>`}</div>`}
 function bindCustAccess(id,c){if(!isAdmin()||!$('#cAccT'))return;const m=MEMBERS.find(x=>x.customer_id===id);
-  if(m){$('#cPwGen').onclick=()=>{const a='abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';const r=crypto.getRandomValues(new Uint32Array(10));$('#cPw').value=[...r].map(x=>a[x%a.length]).join('')};
+  if(m){$('#cPwGen').onclick=()=>{$('#cPw').value=genPw()};
     $('#cPwSet').onclick=async()=>{const pw=$('#cPw').value.trim();if(pw.length<6){toast('A jelszó legalább 6 karakter legyen');return}
       const b=$('#cPwSet');b.disabled=true;const{data,error}=await sb.rpc('admin_set_password',{target_email:m.email,new_password:pw});b.disabled=false;
       if(error){toast('Nem sikerült: '+error.message);return}

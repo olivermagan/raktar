@@ -531,7 +531,7 @@ function showProduct(id){const p=S.products[id];if(!p)return;
   <div class="row" style="margin-top:8px"><button class="btn y" id="inB" style="flex:1">+ Bevételezés</button><button class="btn ghost" id="outB" style="flex:1">− Kiadás</button></div>
   <dl class="dl"><dt>Vonalkód</dt><dd>${esc(p.barcode||'—')}</dd><dt>Cikkszám</dt><dd>${esc(p.sku||'—')}</dd><dt>Kategória</dt><dd>${esc(p.category||'—')}</dd><dt>Polc/hely</dt><dd>${esc(p.location||'—')}</dd>
   <dt>Eladási ár</dt><dd>${p.price?ft(num(p.price))+' + '+fq(num(p.vat??27))+'% ÁFA':'—'}</dd>${profitOf(p)?`<dt>Haszon / ${esc(p.unit||'db')}</dt><dd class="profit">${ft(profitOf(p).u)} <span class="note" style="font-weight:400">· árrés ${fq(Math.round(profitOf(p).margin*10)/10)}% · haszonkulcs ${fq(Math.round(profitOf(p).markup*10)/10)}%</span></dd><dt>Haszon a készleten</dt><dd class="profit">${ft(Math.max(0,num(p.qty))*profitOf(p).u)}</dd>`:''}${isAdmin()?`<dt>Beszerzési ár</dt><dd>${p.cost?ft(num(p.cost)):'—'}</dd>`:''}
-  <dt>Méret (H×Sz×M)</dt><dd>${dims}</dd><dt>Súly</dt><dd>${p.weight?fq(num(p.weight))+' kg':'—'}</dd><dt>Űrtartalom</dt><dd>${p.volume?fq(num(p.volume))+' l':'—'}</dd>${isAdmin()?`<dt>Min. készlet</dt><dd>${fq(num(p.minQty))}</dd>`:''}${p.note?`<dt>Megjegyzés</dt><dd>${esc(p.note)}</dd>`:''}</dl>
+  <dt>Méret (H×Sz×M)</dt><dd>${dims}</dd><dt>Súly</dt><dd>${p.weight?fq(num(p.weight))+' '+esc(p.weightUnit||'kg'):'—'}</dd><dt>Űrtartalom</dt><dd>${p.volume?fq(num(p.volume))+' '+esc(p.volumeUnit||'l'):'—'}</dd>${isAdmin()?`<dt>Min. készlet</dt><dd>${fq(num(p.minQty))}</dd>`:''}${p.note?`<dt>Megjegyzés</dt><dd>${esc(p.note)}</dd>`:''}</dl>
   <div class="row"><button class="btn k" id="edB">Szerkesztés</button><button class="btn ghost" id="toCart">Rendelésbe</button>${p.barcode?'<button class="btn ghost" id="lblB">Címke nyomtatása</button>':''}<button class="btn red adm" id="delB">Törlés</button></div>
   ${isAdmin()?'<h3 style="margin:20px 0 4px">Előzmények</h3><div id="pHist" class="note">Betöltés…</div>':''}`);
   if(isAdmin())loadProductHistory(id);
@@ -558,9 +558,9 @@ function editProduct(id,preset={},onSaved){const p=id?{...S.products[id]}:{unit:
     ${F('qty','Készlet','number')}${isAdmin()?F('minQty','Min. készlet (ez alatt „Fogyóban”)','number'):'<div></div>'}
     ${isAdmin()?F('price','Nettó eladási ár (Ft)','number')+F('cost','Nettó beszerzési ár (Ft)','number')+'<div class="full note" id="pfCalc"></div>':`<label class="f">Nettó eladási ár (Ft)<input class="inp" value="${esc(p.price??'')}" disabled></label><div></div>`}
     <label class="f">ÁFA<select class="inp" name="vat">${[27,18,5,0].map(v=>`<option value="${v}" ${num(p.vat??27)===v?'selected':''}>${v}%</option>`).join('')}</select></label>
-    ${F('weight','Súly (kg)','number')}
+    ${`<label class="f">Súly<div class="row" style="margin-top:4px;flex-wrap:nowrap"><input class="inp" name="weight" type="number" inputmode="decimal" step="any" value="${esc(p.weight??'')}" style="flex:1 1 auto"><select class="inp" name="weightUnit" style="width:74px;flex:none;padding:8px">${['kg','g'].map(u=>`<option ${(p.weightUnit||'kg')===u?'selected':''}>${u}</option>`).join('')}</select></div></label>`}
     <div class="full grid3">${F('l','Hossz (cm)','number')}${F('w','Szélesség (cm)','number')}${F('h','Magasság (cm)','number')}</div>
-    ${F('volume','Űrtartalom (liter)','number')}
+    ${`<label class="f">Űrtartalom<div class="row" style="margin-top:4px;flex-wrap:nowrap"><input class="inp" name="volume" type="number" inputmode="decimal" step="any" value="${esc(p.volume??'')}" style="flex:1 1 auto"><select class="inp" name="volumeUnit" style="width:74px;flex:none;padding:8px">${['l','ml'].map(u=>`<option ${(p.volumeUnit||'l')===u?'selected':''}>${u}</option>`).join('')}</select></div></label>`}
     <label class="f full">Megjegyzés<textarea class="inp" name="note" rows="2">${esc(p.note||'')}</textarea></label>
     <div id="dup" class="warn full"></div>
     <button class="btn k full" type="submit" style="min-height:54px">Mentés</button>
@@ -1136,8 +1136,8 @@ $('#q').addEventListener('keydown',e=>{if(e.key!=='Enter')return;const v=$('#q')
 $('#newP').onclick=()=>editProduct(null);
 $('#setF').onsubmit=e=>{e.preventDefault();const d={};for(const el of e.target.elements)if(el.name)d[el.name]=el.value.trim();put('config','main',d);toast('Cégadatok elmentve')};
 $('#optBeep').onchange=e=>{opts.beep=e.target.checked;LS.set('raktar-opts',opts)};
-$('#expCsv').onclick=()=>{const cols=['name','barcode','sku','category','location','qty','unit','minQty','price','cost','vat','weight','l','w','h','volume'];
-  const csv='﻿'+['Megnevezés;Vonalkód;Cikkszám;Kategória;Hely;Készlet;Egység;Min;Nettó ár;Beszerzési ár;ÁFA;Súly kg;H cm;Sz cm;M cm;Liter',...prods().map(p=>cols.map(k=>'"'+String(p[k]??'').replace(/"/g,'""')+'"').join(';'))].join('\n');
+$('#expCsv').onclick=()=>{const cols=['name','barcode','sku','category','location','qty','unit','minQty','price','cost','vat','weight','weightUnit','l','w','h','volume','volumeUnit'];
+  const csv='﻿'+['Megnevezés;Vonalkód;Cikkszám;Kategória;Hely;Készlet;Egység;Min;Nettó ár;Beszerzési ár;ÁFA;Súly;Súly egység;H cm;Sz cm;M cm;Űrtartalom;Űrtartalom egység',...prods().map(p=>cols.map(k=>'"'+String(p[k]??'').replace(/"/g,'""')+'"').join(';'))].join('\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='keszlet.csv';document.body.appendChild(a);a.click();a.remove()};
 
 /* nagyítás tiltása (iOS: dupla koppintás és két ujjas nagyítás) */

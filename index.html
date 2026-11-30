@@ -486,7 +486,9 @@ window.addEventListener('hashchange',route);
 function imgSrc(p){if(p.imageUrl&&/^https:\/\//.test(p.imageUrl))return p.imageUrl;if(p.imageData&&p.imageData.startsWith('data:image/'))return p.imageData;return ''}
 function img(p){const s=imgSrc(p);return `<span class="thumb">${s?`<img src="${esc(s)}" alt="" loading="lazy">`:'nincs kép'}</span>`}
 function prods(){return Object.entries(S.products).map(([id,p])=>({id,...p})).sort((a,b)=>(a.name||'').localeCompare(b.name||'','hu'))}
-function match(p,q){q=q.toLowerCase();return [p.name,p.barcode,p.sku,p.location,p.category].some(v=>String(v||'').toLowerCase().includes(q))}
+/* ékezet- és kisbetű-független keresés: „kave” = „Kávé” */
+function norm(s){return String(s??'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim()}
+function match(p,q){q=norm(q);return [p.name,p.barcode,p.sku,p.location,p.category].some(v=>norm(v).includes(q))}
 
 function render(){
   const all=prods();
@@ -573,7 +575,7 @@ function editProduct(id,preset={},onSaved){const p=id?{...S.products[id]}:{unit:
   $('#takePic').onclick=()=>$('#pic').click();
   $('#bgOpt').onchange=e=>{opts.bgRemove=e.target.checked;LS.set('raktar-opts',opts)};
   {const cats=[...new Set(prods().map(x=>x.category).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'hu'));
-    const drawCats=()=>{const v=f.category.value.trim().toLowerCase();const L=cats.filter(c=>c.toLowerCase()!==v&&(!v||c.toLowerCase().includes(v)));
+    const drawCats=()=>{const raw=f.category.value.trim(),v=norm(raw);const L=cats.filter(c=>c!==raw&&(!v||norm(c).includes(v)));
       $('#catChips').innerHTML=L.length?`<span class="note" style="align-self:center;flex:none">Meglévő:</span>`+L.map(c=>`<button type="button" class="chip" data-cat="${esc(c)}">${esc(c)}</button>`).join(''):''};
     f.category.addEventListener('input',drawCats);drawCats();
     $('#catChips').addEventListener('click',e=>{const b=e.target.closest('[data-cat]');if(!b)return;f.category.value=b.dataset.cat;drawCats()})}
@@ -583,6 +585,7 @@ function editProduct(id,preset={},onSaved){const p=id?{...S.products[id]}:{unit:
   f.onsubmit=async e=>{e.preventDefault();if(!f.name.value.trim()){f.name.focus();toast('Adj meg megnevezést');return}
     const d={...p};for(const el of f.elements)if(el.name)d[el.name]=el.type==='number'?num(el.value):el.value.trim();
     d.vat=num(d.vat);d.updatedAt=new Date().toISOString();
+    if(d.category){const ex=prods().map(x=>x.category).find(c=>c&&norm(c)===norm(d.category));if(ex)d.category=ex}
     const btn=f.querySelector('[type=submit]');btn.disabled=true;
     const nid=id||uid('p');
     if(pendingImg){btn.textContent='Kép feltöltése…';
@@ -992,7 +995,7 @@ function renderPortal(){if(!P.c)return;
   box.innerHTML=`<input class="inp" id="pq" type="search" placeholder="Keresés a termékek között" autocomplete="off" value="${esc(P.q||'')}">
     <div class="chips" style="margin-top:8px">${[['all','Mind'],...cats.map(c=>[c,c])].map(([k,l])=>`<button class="chip ${P.cat2===k?'on':''}" data-pc="${esc(k)}">${esc(l)}</button>`).join('')}</div><div class="list" id="pList"></div>
     ${n?`<button class="btn k" id="pGo" style="position:sticky;bottom:calc(76px + env(safe-area-inset-bottom));width:100%;min-height:54px;margin-top:12px;box-shadow:0 6px 20px #0004">Kosár (${fq(n)}) – tovább a leadáshoz</button>`:''}`;
-  const draw=()=>{const q=(P.q||'').toLowerCase();const L=P.cat.filter(p=>(!q||String(p.name).toLowerCase().includes(q))&&(P.cat2==='all'||p.category===P.cat2));
+  const draw=()=>{const q=norm(P.q);const L=P.cat.filter(p=>(!q||norm(p.name).includes(q)||norm(p.category).includes(q))&&(P.cat2==='all'||p.category===P.cat2));
     $('#pList').innerHTML=L.length?L.map(p=>{const net=myPrice(p),gross=net*(1+num(p.vat)/100);
       return `<div class="item pitem ${num(p.qty)<=0?'low':''}">${pImg(p)}<span><h3>${esc(p.name)}</h3><span class="meta">${p.price?`${num(P.c.discount)?`<span class="old">${esc(ft(num(p.price)))}</span>`:''}<b>${esc(ft(net))}</b> + ÁFA · bruttó ${esc(ft(gross))} / ${esc(p.unit)}`:'Ár: érdeklődj'}</span>
         <span class="meta">${num(p.qty)>0?'Raktáron: '+fq(num(p.qty))+' '+esc(p.unit):'Jelenleg elfogyott'}</span><span style="display:block;margin-top:6px">${pStep(p.id)}</span></span></div>`}).join(''):'<div class="empty">Nincs találat.</div>';
@@ -1117,19 +1120,19 @@ async function loadLog(){if(!ME||!isAdmin())return;
   if(!$('#nFrom').value)setRange(7);
   const us=$('#nUser'),cu=us.value;us.innerHTML='<option value="">Mindenki</option>'+MEMBERS.filter(m=>m.role!=='customer').map(m=>`<option value="${esc(m.email)}">${esc(m.name||m.email)}</option>`).join('');us.value=cu;
   const ks=$('#nKind'),ck=ks.value;ks.innerHTML='<option value="">Minden mozgás</option>'+KINDS.map(k=>`<option>${esc(k)}</option>`).join('');ks.value=ck;
-  const from=$('#nFrom').value,to=$('#nTo').value,user=us.value,kind=ks.value,pq=$('#nProd').value.trim().toLowerCase();
+  const from=$('#nFrom').value,to=$('#nTo').value,user=us.value,kind=ks.value,pq=norm($('#nProd').value);
   const fromIso=new Date(from+'T00:00:00').toISOString(),toIso=new Date(to+'T23:59:59.999').toISOString();
   $('#nList').innerHTML='<p class="note">Betöltés…</p>';const seq=++logSeq;
   let q=sb.from('moves').select('*').gte('created_at',fromIso).lte('created_at',toIso).order('created_at',{ascending:false}).limit(2000);
   if(user)q=q.eq('user_email',user);if(kind)q=q.eq('kind',kind);
   const{data,error}=await q;if(seq!==logSeq)return;
   if(error){$('#nList').innerHTML=`<p class="warn">${esc(error.message)}</p>`;return}
-  const rows=data.filter(m=>!pq||String(m.product_name||'').toLowerCase().includes(pq));
+  const rows=data.filter(m=>!pq||norm(m.product_name).includes(pq));
   /* összesítő */
   const by={};const g=e=>by[e]=by[e]||{name:(MEMBERS.find(x=>x.email===e)?.name)||e,in:0,out:0,n:0,orders:0,gross:0,profit:0};
   for(const m of rows){const s=g(m.user_email),d=num(m.delta);s.n++;if(m.kind==='Rendelés')continue;if(d>0)s.in+=d;else s.out+=-d}
   for(const o of Object.values(S.orders)){const e=o.createdBy?.email;if(!e||(user&&e!==user))continue;if(o.createdAt<fromIso||o.createdAt>toIso)continue;
-    if(pq&&!(o.items||[]).some(i=>String(i.name).toLowerCase().includes(pq)))continue;const s=g(e);s.orders++;s.gross+=num(o.gross);s.profit+=orderProfit(o).s}
+    if(pq&&!(o.items||[]).some(i=>norm(i.name).includes(pq)))continue;const s=g(e);s.orders++;s.gross+=num(o.gross);s.profit+=orderProfit(o).s}
   const st=Object.values(by).sort((a,b)=>b.gross-a.gross||b.n-a.n);
   $('#nStats').innerHTML=st.length?st.map(s=>`<div><b>${esc(s.name)}</b><small>${s.orders} rendelés · ${esc(ft(s.gross))}</small>${s.orders?`<small class="profit">haszon: ${esc(ft(s.profit))}</small>`:''}<small>Bevét: +${fq(s.in)} · Kiadás: −${fq(s.out)}</small><small>${s.n} mozgás</small></div>`).join(''):'<p class="note">Nincs adat ebben az időszakban.</p>';
   $('#nList').innerHTML=rows.length?rows.map(m=>mvRow(m)).join('')+(data.length===2000?'<p class="note">Az első 2000 mozgás látszik – szűkítsd az időszakot.</p>':''):'<p class="note">Nincs mozgás a megadott szűrőkkel.</p>'}

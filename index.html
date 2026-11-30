@@ -45,7 +45,8 @@ main{max-width:980px;margin:0 auto;padding:16px max(4vw,14px)}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px;margin:14px 0}
 .profit{color:var(--grn);font-weight:700}
 .stat{border:2px solid var(--ink);border-radius:10px;padding:10px 12px}
-.stat b{display:block;font:800 clamp(18px,5vw,30px)/1.1 Archivo,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat b{display:block;font:800 clamp(17px,4.6vw,28px)/1.1 Archivo,sans-serif;white-space:nowrap}
+@media(max-width:600px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .stat small{color:var(--mut);font-size:13px}
 .chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
 .chip{flex:none;min-height:38px;border-radius:99px;border:2px solid var(--line);background:var(--bg);padding:4px 14px;font-size:14px;font-weight:600}
@@ -498,7 +499,7 @@ function render(){
   const val=all.reduce((s,p)=>s+Math.max(0,num(p.qty))*num((isAdmin()&&p.cost)||p.price),0);
   $('#stats').innerHTML=`<div class="stat"><b>${all.length}</b><small>termék</small></div><div class="stat"><b>${fq(all.reduce((s,p)=>s+Math.max(0,num(p.qty)),0))}</b><small>összes egység</small></div><div class="stat"><b>${ft(val)}</b><small>készletérték</small></div>${isAdmin()?`<div class="stat"><b class="profit">${ft(all.reduce((s,p)=>s+(num(p.cost)&&num(p.price)?Math.max(0,num(p.qty))*(num(p.price)-num(p.cost)):0),0))}</b><small>várható haszon a készleten</small></div>`:''}`;
   const cats=[...new Set(all.map(p=>p.category).filter(Boolean))].sort();
-  const fl=[['all','Mind ('+all.length+')'],...(isAdmin()?[['low','Kevés ('+low.length+')']]:[]),['out','Elfogyott ('+out.length+')'],...cats.map(c=>['c:'+c,c])];
+  const fl=[['all','Mind ('+all.length+')'],...cats.map(c=>['c:'+c,c+' ('+all.filter(p=>p.category===c).length+')']),...(isAdmin()?[['low','Kevés ('+low.length+')']]:[]),['out','Elfogyott ('+out.length+')']];
   $('#filt').innerHTML=fl.map(([k,l])=>`<button class="chip ${filter===k?'on':''}" data-f="${esc(k)}">${esc(l)}</button>`).join('');
   const q=$('#q').value.trim();
   let list=all.filter(p=>!q||match(p,q));

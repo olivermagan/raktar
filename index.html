@@ -552,7 +552,9 @@ function editProduct(id,preset={},onSaved){const p=id?{...S.products[id]}:{unit:
     <div class="photo full"><span class="thumb chk" id="pimg">${imgSrc(p)?`<img src="${esc(imgSrc(p))}" alt="">`:'nincs kép'}</span><div style="display:grid;gap:8px"><button type="button" class="btn ghost" id="takePic">Fotó / kép</button><label class="row" style="gap:8px;font-size:14px;font-weight:600"><input type="checkbox" id="bgOpt" style="width:22px;height:22px" ${opts.bgRemove!==false?'checked':''}> Háttér eltávolítása</label><div class="note" id="picMsg"></div></div></div>
     ${F('name','Megnevezés *','text','full')}
     <label class="f full">Vonalkód<div class="row" style="margin-top:4px"><input class="inp" name="barcode" value="${esc(p.barcode||'')}" style="flex:1 1 160px"><button type="button" class="btn y" id="fScan">Beolvasás</button><button type="button" class="btn ghost" id="fGen">Generálás</button></div><span class="note" style="font-weight:400">Ha a terméknek nincs vonalkódja, a „Generálás” készít egy belső kódot, amit címkére nyomtathatsz.</span></label>
-    ${F('sku','Cikkszám')}${F('category','Kategória')}
+    ${F('sku','Cikkszám')}<label class="f">Kategória<input class="inp" name="category" list="catList" autocomplete="off" value="${esc(p.category??'')}"></label>
+    <datalist id="catList">${[...new Set(prods().map(x=>x.category).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'hu')).map(c=>`<option value="${esc(c)}">`).join('')}</datalist>
+    <div class="full chips" id="catChips" style="margin-top:-4px"></div>
     ${F('location','Polc / hely')}
     <label class="f">Egység<select class="inp" name="unit">${['db','karton','csomag','kg','l','m','pár'].map(u=>`<option ${p.unit===u?'selected':''}>${u}</option>`).join('')}</select></label>
     ${F('qty','Készlet','number')}${isAdmin()?F('minQty','Min. készlet (ez alatt „Fogyóban”)','number'):'<div></div>'}
@@ -570,6 +572,11 @@ function editProduct(id,preset={},onSaved){const p=id?{...S.products[id]}:{unit:
   f.barcode.oninput=dupCheck;dupCheck();
   $('#takePic').onclick=()=>$('#pic').click();
   $('#bgOpt').onchange=e=>{opts.bgRemove=e.target.checked;LS.set('raktar-opts',opts)};
+  {const cats=[...new Set(prods().map(x=>x.category).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'hu'));
+    const drawCats=()=>{const v=f.category.value.trim().toLowerCase();const L=cats.filter(c=>c.toLowerCase()!==v&&(!v||c.toLowerCase().includes(v)));
+      $('#catChips').innerHTML=L.length?`<span class="note" style="align-self:center;flex:none">Meglévő:</span>`+L.map(c=>`<button type="button" class="chip" data-cat="${esc(c)}">${esc(c)}</button>`).join(''):''};
+    f.category.addEventListener('input',drawCats);drawCats();
+    $('#catChips').addEventListener('click',e=>{const b=e.target.closest('[data-cat]');if(!b)return;f.category.value=b.dataset.cat;drawCats()})}
   $('#fScan').onclick=()=>openScanner('form');
   if(isAdmin()){const calc=()=>{const pr=num(f.price.value),co=num(f.cost.value),u=pr-co;$('#pfCalc').innerHTML=pr&&co?`Haszon: <span class="profit" style="color:${u<0?'var(--red)':''}">${esc(ft(u))} / egység</span> · árrés ${fq(Math.round(u/pr*1000)/10)}% · haszonkulcs ${fq(Math.round(u/co*1000)/10)}%`:'Add meg mindkét árat, és itt látod a hasznot.'};f.price.oninput=calc;f.cost.oninput=calc;calc()}
   $('#fGen').onclick=()=>{f.barcode.value=genEan();f.barcode.dispatchEvent(new Event('input'));toast('Új belső vonalkód: '+f.barcode.value)};

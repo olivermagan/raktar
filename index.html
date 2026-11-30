@@ -222,7 +222,7 @@ body.cust .ptabs{display:grid!important}
     <h2 style="font-size:26px;margin-bottom:12px">Új rendelés</h2>
     <div id="reqBanner" style="display:none;background:var(--y);color:#121212;border-radius:10px;padding:8px 12px;margin-bottom:10px;font-weight:600"></div>
     <label class="f">Vevő
-      <div class="row" style="margin-top:4px"><select class="inp" id="oCust" style="flex:1 1 200px"></select><button class="btn ghost" id="oNewC" type="button">+ Új vevő</button></div>
+      <div class="row" style="margin-top:4px"><select class="inp" id="oCust" style="flex:1 1 200px"></select><button class="btn y" id="oCustScan" type="button"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg>Vevő beolvasása</button><button class="btn ghost" id="oNewC" type="button">+ Új vevő</button></div>
     </label>
     <button class="btn y" id="oScan" style="width:100%;min-height:60px;font-size:18px;margin-top:12px">Termékek beolvasása kamerával</button>
     <p class="note" style="margin:6px 0 0">Tipp: a vevő QR-kódját is beolvashatod, akkor magától kiválasztja őt.</p>
@@ -720,7 +720,7 @@ $('#pic').onchange=e=>{const file=e.target.files[0];e.target.value='';if(file)us
 /* ================= ÉLŐ SZKENNER ================= */
 const FORMATS=['ean_13','ean_8','upc_a','upc_e','code_128','code_39','code_93','itf','codabar','qr_code','data_matrix'];
 const SC={stream:null,timer:0,detector:null,reader:null,photoReader:null,last:'',lastT:0,mode:'find',ac:null,frame:0,paused:false};
-const TITLES={find:'Termék keresése',in:'Bevételezés (+1 / beolvasás)',order:'Rendelés összeállítása',form:'Vonalkód beolvasása'};
+const TITLES={find:'Termék keresése',in:'Bevételezés (+1 / beolvasás)',order:'Rendelés összeállítása',form:'Vonalkód beolvasása',cust:'Vevő QR-kódjának beolvasása'};
 function zx(tryHarder){const Z=window.ZXing;if(!Z)return null;const h=new Map();
   h.set(Z.DecodeHintType.POSSIBLE_FORMATS,[Z.BarcodeFormat.EAN_13,Z.BarcodeFormat.EAN_8,Z.BarcodeFormat.UPC_A,Z.BarcodeFormat.UPC_E,Z.BarcodeFormat.CODE_128,Z.BarcodeFormat.CODE_39,Z.BarcodeFormat.ITF,Z.BarcodeFormat.QR_CODE]);
   if(tryHarder)h.set(Z.DecodeHintType.TRY_HARDER,true);const r=new Z.MultiFormatReader();r.setHints(h);return r}
@@ -766,11 +766,12 @@ function flash(){const f=$('#scFrame');f.classList.add('hit');setTimeout(()=>f.c
 function showLast(html){const l=$('#scLast');l.innerHTML=html;l.classList.add('on')}
 function onHit(code){const now=Date.now();if(code===SC.last&&now-SC.lastT<1800)return;SC.last=code;SC.lastT=now;beep();flash();
   const m=SC.mode;
+  if(m==='cust'&&!code.startsWith('RV:')){scMsg('Ez nem vevői QR-kód – a vevő QR-kódját olvasd be');return}
   if(code.startsWith('RV:')&&m!=='form'){const cid=code.slice(3),c=S.customers[cid];
     if(!c){scMsg('Ismeretlen vevő QR-kód');return}
     $('#oCust').value=cid;renderCart();
     if(m==='order'){scMsg('Vevő kiválasztva');showLast(`<div><b>${esc(c.name)}</b><span style="font-size:13px">vevő${num(c.discount)?' · '+fq(num(c.discount))+'% kedvezmény':''}</span></div><span class="qty">✓</span>`)}
-    else{closeScanner();location.hash='rendeles';toast('Vevő: '+c.name)}
+    else{closeScanner();location.hash='rendeles';setTimeout(()=>{$('#oCust').value=cid;renderCart()},60);toast('Vevő kiválasztva: '+c.name)}
     return}
   const p=byCode(code);
   if(m==='form'||m==='find'){closeScanner();handleCode(code,m);return}
@@ -810,6 +811,7 @@ function handleCode(code,m){
 }
 $('#scanTab').onclick=e=>{e.preventDefault();openScanner(curView()==='rendeles'?'order':'find')};
 $('#oScan').onclick=()=>openScanner('order');
+$('#oCustScan').onclick=()=>openScanner('cust');
 $('#qIn').onclick=()=>openScanner('in');
 $('#qFind').onclick=()=>openScanner('find');
 

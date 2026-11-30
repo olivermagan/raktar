@@ -208,6 +208,7 @@ body.cust .ptabs{display:grid!important}
     <div class="row">
       <input class="inp" id="q" type="search" placeholder="Keresés: név, vonalkód, cikkszám, polc" style="flex:1 1 220px" autocomplete="off">
       <button class="btn k" id="newP">+ Új termék</button>
+      <button class="btn ghost adm" id="catB">Kategóriák</button>
     </div>
     <div class="quick">
       <button class="btn y" id="qIn">Bevételezés kamerával</button>
@@ -555,7 +556,7 @@ function editProduct(id,preset={},onSaved){const p=id?{...S.products[id]}:{unit:
     ${F('name','Megnevezés *','text','full')}
     <label class="f full">Vonalkód<div class="row" style="margin-top:4px"><input class="inp" name="barcode" value="${esc(p.barcode||'')}" style="flex:1 1 160px"><button type="button" class="btn y" id="fScan">Beolvasás</button><button type="button" class="btn ghost" id="fGen">Generálás</button></div><span class="note" style="font-weight:400">Ha a terméknek nincs vonalkódja, a „Generálás” készít egy belső kódot, amit címkére nyomtathatsz.</span></label>
     ${F('sku','Cikkszám')}<label class="f">Kategória<input class="inp" name="category" list="catList" autocomplete="off" value="${esc(p.category??'')}"></label>
-    <datalist id="catList">${[...new Set(prods().map(x=>x.category).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'hu')).map(c=>`<option value="${esc(c)}">`).join('')}</datalist>
+    <datalist id="catList">${allCats().map(c=>`<option value="${esc(c)}">`).join('')}</datalist>
     <div class="full chips" id="catChips" style="margin-top:-4px"></div>
     ${F('location','Polc / hely')}
     <label class="f">Egység<select class="inp" name="unit">${['db','karton','csomag','kg','l','m','pár'].map(u=>`<option ${p.unit===u?'selected':''}>${u}</option>`).join('')}</select></label>
@@ -574,7 +575,7 @@ function editProduct(id,preset={},onSaved){const p=id?{...S.products[id]}:{unit:
   f.barcode.oninput=dupCheck;dupCheck();
   $('#takePic').onclick=()=>$('#pic').click();
   $('#bgOpt').onchange=e=>{opts.bgRemove=e.target.checked;LS.set('raktar-opts',opts)};
-  {const cats=[...new Set(prods().map(x=>x.category).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'hu'));
+  {const cats=allCats();
     const drawCats=()=>{const raw=f.category.value.trim(),v=norm(raw);const L=cats.filter(c=>c!==raw&&(!v||norm(c).includes(v)));
       $('#catChips').innerHTML=L.length?`<span class="note" style="align-self:center;flex:none">Meglévő:</span>`+L.map(c=>`<button type="button" class="chip" data-cat="${esc(c)}">${esc(c)}</button>`).join(''):''};
     f.category.addEventListener('input',drawCats);drawCats();
@@ -585,7 +586,7 @@ function editProduct(id,preset={},onSaved){const p=id?{...S.products[id]}:{unit:
   f.onsubmit=async e=>{e.preventDefault();if(!f.name.value.trim()){f.name.focus();toast('Adj meg megnevezést');return}
     const d={...p};for(const el of f.elements)if(el.name)d[el.name]=el.type==='number'?num(el.value):el.value.trim();
     d.vat=num(d.vat);d.updatedAt=new Date().toISOString();
-    if(d.category){const ex=prods().map(x=>x.category).find(c=>c&&norm(c)===norm(d.category));if(ex)d.category=ex}
+    if(d.category){const ex=allCats().find(c=>c&&norm(c)===norm(d.category));if(ex)d.category=ex}
     const btn=f.querySelector('[type=submit]');btn.disabled=true;
     const nid=id||uid('p');
     if(pendingImg){btn.textContent='Kép feltöltése…';
@@ -1069,6 +1070,42 @@ $('#rList').addEventListener('click',e=>{const b=e.target.closest('[data-rq]');i
 function profitOf(p){if(!isAdmin()||!num(p.price)||!num(p.cost))return null;const u=num(p.price)-num(p.cost);return{u,margin:u/num(p.price)*100,markup:u/num(p.cost)*100}}
 function orderProfit(o){let s=0,ok=true;for(const i of o.items||[]){const p=S.products[i.pid];if(!p||!num(p.cost)){ok=false;continue}s+=(num(i.unitNet)-num(p.cost))*num(i.qty)}return{s,ok}}
 
+/* ================= KATEGÓRIÁK (admin) ================= */
+function allCats(){const set=new Set([...(S.config.cats?.list||[]),...prods().map(p=>p.category).filter(Boolean)]);return [...set].sort((a,b)=>a.localeCompare(b,'hu'))}
+async function saveCatList(list){await put('config','cats',{list:[...new Set(list)].sort((a,b)=>a.localeCompare(b,'hu'))})}
+function catManager(){if(!isAdmin())return;const cats=allCats();
+  open(`<h2>Kategóriák<button class="x" data-close aria-label="Bezár">×</button></h2>
+  <form id="ncF" class="row" style="margin-bottom:12px"><input class="inp" name="n" placeholder="Új kategória neve" style="flex:1 1 180px" autocomplete="off"><button class="btn k">+ Létrehozás</button></form>
+  <div class="list">${cats.length?cats.map(c=>{const L=prods().filter(p=>p.category===c),u=L.reduce((s,p)=>s+Math.max(0,num(p.qty)),0),v=L.reduce((s,p)=>s+Math.max(0,num(p.qty))*num(p.cost||p.price),0);
+    return `<button class="item" style="grid-template-columns:minmax(0,1fr) auto" data-cm="${esc(c)}"><span><h3>${esc(c)}</h3><span class="meta">${L.length} termék · ${fq(u)} egység · ${esc(ft(v))}</span></span><span class="qty" style="font-size:18px">›</span></button>`}).join(''):'<div class="empty">Még nincs kategória.</div>'}</div>
+  ${prods().some(p=>!p.category)?`<p class="note" style="margin-top:12px">Kategória nélküli termékek: ${prods().filter(p=>!p.category).length} db</p>`:''}`);
+  $('#ncF').onsubmit=async e=>{e.preventDefault();const n=e.target.n.value.trim();if(!n)return;const ex=allCats().find(c=>norm(c)===norm(n));
+    if(ex){toast('Már van ilyen kategória: '+ex);catDetail(ex);return}await saveCatList([...(S.config.cats?.list||[]),n]);toast('Létrehozva: '+n);catDetail(n)};
+  $('#pane').querySelectorAll('[data-cm]').forEach(b=>b.onclick=()=>catDetail(b.dataset.cm))}
+function catDetail(c){if(!isAdmin())return;const inCat=prods().filter(p=>p.category===c);
+  open(`<h2><span><button class="x" id="cBack" aria-label="Vissza" style="font-size:22px">‹</button> ${esc(c)}</span><button class="x" data-close aria-label="Bezár">×</button></h2>
+  <form id="crF" class="row"><input class="inp" name="n" value="${esc(c)}" style="flex:1 1 180px" autocomplete="off"><button class="btn k">Átnevezés</button></form>
+  <p class="note">Átnevezéskor a benne lévő ${inCat.length} termék is átkerül az új nevű kategóriába. Ha már létező nevet adsz meg, a két kategória összeolvad.</p>
+  <h3 style="margin:16px 0 6px">Termékek a kategóriában (${inCat.length})</h3>
+  <div class="list">${inCat.length?inCat.map(p=>`<div class="item">${img(p)}<span><h3>${esc(p.name)}</h3><span class="meta">${fq(num(p.qty))} ${esc(p.unit||'db')}${p.price?' · '+esc(ft(num(p.price))):''}</span></span><button class="btn ghost" data-crm="${esc(p.id)}" style="min-height:40px;padding:4px 10px">Kivesz</button></div>`).join(''):'<div class="empty">Ebben a kategóriában még nincs termék.</div>'}</div>
+  <h3 style="margin:18px 0 6px">Termék hozzáadása</h3>
+  <input class="inp" id="caq" type="search" placeholder="Keresés a többi termék között" autocomplete="off"><div class="list" id="caList" style="margin-top:6px"></div>
+  <button class="btn red" id="cDel" style="margin-top:18px">Kategória törlése</button>`);
+  $('#cBack').onclick=catManager;
+  $('#crF').onsubmit=async e=>{e.preventDefault();const n=e.target.n.value.trim();if(!n||n===c)return;const ex=allCats().find(x=>x!==c&&norm(x)===norm(n));const target=ex||n;
+    const go=async()=>{for(const p of prods().filter(p=>p.category===c))await put('products',p.id,{...S.products[p.id],category:target});
+      await saveCatList([...(S.config.cats?.list||[]).filter(x=>x!==c),target]);toast(ex?`Összevonva: ${target}`:`Átnevezve: ${target}`);catDetail(target)};
+    if(ex)ask('Összevonás',`Már van „${ex}” kategória. Összevonod a kettőt? A(z) „${c}” termékei átkerülnek a(z) „${ex}” kategóriába.`,'Összevonás',go);else go()};
+  $('#pane').querySelectorAll('[data-crm]').forEach(b=>b.onclick=async()=>{const p=S.products[b.dataset.crm];await put('products',b.dataset.crm,{...p,category:''});
+    if(!(S.config.cats?.list||[]).includes(c))await saveCatList([...(S.config.cats?.list||[]),c]);toast('Kivéve: '+p.name);catDetail(c)});
+  const drawAdd=()=>{const q=norm($('#caq').value);const L=prods().filter(p=>p.category!==c&&(!q||match(p,q))).slice(0,q?30:12);
+    $('#caList').innerHTML=L.length?L.map(p=>`<div class="item">${img(p)}<span><h3>${esc(p.name)}</h3><span class="meta">${p.category?'most: '+esc(p.category):'nincs kategóriája'}</span></span><button class="btn y" data-cad="${esc(p.id)}" style="min-height:40px;padding:4px 12px">+ Ide</button></div>`).join(''):'<p class="note">Nincs több termék.</p>';
+    $('#caList').querySelectorAll('[data-cad]').forEach(b=>b.onclick=async()=>{const p=S.products[b.dataset.cad];await put('products',b.dataset.cad,{...p,category:c});toast('Hozzáadva: '+p.name);catDetail(c)})};
+  $('#caq').oninput=drawAdd;drawAdd();
+  $('#cDel').onclick=()=>ask('Kategória törlése',`Törlöd a(z) „${c}” kategóriát? A benne lévő ${inCat.length} termék megmarad, csak kategória nélküli lesz.`,'Törlés',async()=>{
+    for(const p of prods().filter(p=>p.category===c))await put('products',p.id,{...S.products[p.id],category:''});
+    await saveCatList((S.config.cats?.list||[]).filter(x=>x!==c));toast('Kategória törölve');catManager()})}
+
 /* ================= QR, VONALKÓD, NYOMTATÁS ================= */
 function eanCheck(d12){let s=0;for(let i=0;i<12;i++)s+=(+d12[i])*(i%2?3:1);return String((10-s%10)%10)}
 function validEan13(c){return /^\d{13}$/.test(c)&&eanCheck(c.slice(0,12))===c[12]}
@@ -1146,6 +1183,7 @@ $('#filt').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(
 $('#q').addEventListener('input',render);
 $('#q').addEventListener('keydown',e=>{if(e.key!=='Enter')return;const v=$('#q').value.trim();if(!v)return;const p=byCode(v);if(p){showProduct(p.id);$('#q').value='';render()}else if(/^\d{6,14}$/.test(v)){editProduct(null,{barcode:v});$('#q').value='';render()}});
 $('#newP').onclick=()=>editProduct(null);
+$('#catB').onclick=catManager;
 $('#setF').onsubmit=e=>{e.preventDefault();const d={};for(const el of e.target.elements)if(el.name)d[el.name]=el.value.trim();put('config','main',d);toast('Cégadatok elmentve')};
 $('#optBeep').onchange=e=>{opts.beep=e.target.checked;LS.set('raktar-opts',opts)};
 $('#expCsv').onclick=()=>{const cols=['name','barcode','sku','category','location','qty','unit','minQty','price','cost','vat','weight','weightUnit','l','w','h','volume','volumeUnit'];

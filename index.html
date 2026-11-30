@@ -558,7 +558,7 @@ function editProduct(id,preset={},onSaved){const p=id?{...S.products[id]}:{unit:
     ${F('sku','Cikkszám')}<label class="f">Kategória<input class="inp" name="category" list="catList" autocomplete="off" value="${esc(p.category??'')}"></label>
     <datalist id="catList">${allCats().map(c=>`<option value="${esc(c)}">`).join('')}</datalist>
     <div class="full chips" id="catChips" style="margin-top:-4px"></div>
-    ${F('location','Polc / hely')}
+    <label class="f">Polc / hely<input class="inp" name="location" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="${esc(p.location??'')}"></label>
     <label class="f">Egység<select class="inp" name="unit">${['db','karton','csomag','kg','l','m','pár'].map(u=>`<option ${p.unit===u?'selected':''}>${u}</option>`).join('')}</select></label>
     ${F('qty','Készlet','number')}${isAdmin()?F('minQty','Min. készlet (ez alatt „Fogyóban”)','number'):'<div></div>'}
     ${isAdmin()?F('price','Nettó eladási ár (Ft)','number')+F('cost','Nettó beszerzési ár (Ft)','number')+'<div class="full note" id="pfCalc"></div>':`<label class="f">Nettó eladási ár (Ft)<input class="inp" value="${esc(p.price??'')}" disabled></label><div></div>`}
@@ -580,6 +580,7 @@ function editProduct(id,preset={},onSaved){const p=id?{...S.products[id]}:{unit:
       $('#catChips').innerHTML=L.length?`<span class="note" style="align-self:center;flex:none">Meglévő:</span>`+L.map(c=>`<button type="button" class="chip" data-cat="${esc(c)}">${esc(c)}</button>`).join(''):''};
     f.category.addEventListener('input',drawCats);drawCats();
     $('#catChips').addEventListener('click',e=>{const b=e.target.closest('[data-cat]');if(!b)return;f.category.value=b.dataset.cat;drawCats()})}
+  f.location.addEventListener('input',()=>{const v=f.location.value.replace(/\D/g,'');if(v!==f.location.value)f.location.value=v});
   $('#fScan').onclick=()=>openScanner('form');
   if(isAdmin()){const calc=()=>{const pr=num(f.price.value),co=num(f.cost.value),u=pr-co;$('#pfCalc').innerHTML=pr&&co?`Haszon: <span class="profit" style="color:${u<0?'var(--red)':''}">${esc(ft(u))} / egység</span> · árrés ${fq(Math.round(u/pr*1000)/10)}% · haszonkulcs ${fq(Math.round(u/co*1000)/10)}%`:'Add meg mindkét árat, és itt látod a hasznot.'};f.price.oninput=calc;f.cost.oninput=calc;calc()}
   $('#fGen').onclick=()=>{f.barcode.value=genEan();f.barcode.dispatchEvent(new Event('input'));toast('Új belső vonalkód: '+f.barcode.value)};
